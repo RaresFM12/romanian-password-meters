@@ -147,3 +147,14 @@ def test_twins_share_rank_range(df):
     en = df[df["category"] == "EN-name-num"].reset_index(drop=True)
     assert (ro["pair_id"] == en["pair_id"]).all()
     assert (ro["band"] == en["band"]).all()
+
+
+def test_families_never_share_a_spelling(cfg):
+    seeds = make_seeds()
+    # brînză is the old spelling of brânză; câtre and către both fold to catre
+    extra = ["brânză", "brînză", "către", "câtre"] * 1
+    seeds["ro_words"] = SeedList.from_items("ro_words", extra + seeds["ro_words"].items)
+    df = Generator(cfg, seeds, seed=5).build()
+    fam = df[df["category"] == "RO-diacritic"]
+    assert not fam["password"].duplicated().any()
+    assert "brînză" not in set(fam[fam["spelling"] == "correct"]["base"])

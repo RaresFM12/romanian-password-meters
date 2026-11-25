@@ -346,9 +346,14 @@ class Generator:
     def _families(self):
         fam = self.cfg["families"]
         places = {fold(w).lower() for w in self.s["ro_places"].items}
+        listed = set(self.s["ro_words"].items)
+
+        # brînză is the pre-1993 spelling of brânză: skip it when brânză is listed
+        def old_spelling(w):
+            return "î" in w[1:-1] and w[0] + w[1:-1].replace("î", "â") + w[-1] in listed
 
         def usable(w):
-            return len(w) >= 4 and fold(w).lower() not in places
+            return len(w) >= 4 and fold(w).lower() not in places and not old_spelling(w)
 
         words = self.s["ro_words"].filter(usable)
         pools = [
@@ -370,9 +375,11 @@ class Generator:
                 if tries > 100 * n:
                     raise ValueError("cannot draw enough distinct family words")
                 w, _, _ = self._sample_banded(pool)
-                if fold(w).lower() in used:
+                # no two families may share a spelling (catre, brinza)
+                keys = {fold(w).lower(), fold(to_pre1993(w)).lower()}
+                if keys & used:
                     continue
-                used.add(fold(w).lower())
+                used |= keys
                 chosen.append(w)
                 picked += 1
 
