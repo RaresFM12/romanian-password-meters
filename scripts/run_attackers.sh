@@ -30,6 +30,10 @@ for t in ro_top all_top ro_novar_top; do awk '{ print $0 " " }' $W/$t.txt > $W/$
 
 note() { echo "$1 $2" >> $STATUS; }
 
+# first N lines; macOS head takes the count modulo 2^32, so head -n 1e10 stops at 1.41e9
+take() { awk -v N=$1 'NR > N { exit } 1'; }
+(( SMALL < 2147483647 )) || { echo "small run too large for head"; exit 1; }
+
 # session names carry the attacker and run: parallel jobs get the same $RANDOM
 hc() { HCN=$((HCN + 1)); hashcat --stdout --session="ropw_${CUR}_${HCN}_$$" "$@" 2>>$LOG; }
 # every john call needs its own session file
@@ -51,15 +55,15 @@ stream() {
       esac
       hc -r $HC_RULES/best66.rule $list; note best66 $?
       hc -a 1 $W/$top.txt $W/$top.txt; note combinator $?
-      jn prince $a --prince=$W/$top.txt --prince-elem-cnt-min=3 --prince-elem-cnt-max=4 | head -n $prince_cap
+      jn prince $a --prince=$W/$top.txt --prince-elem-cnt-min=3 --prince-elem-cnt-max=4 | take $prince_cap
       note prince ${pipestatus[1]}
       jn prince_space $a --prince=$W/${top}_space.txt --prince-elem-cnt-min=3 --prince-elem-cnt-max=4 \
-        | sed 's/ $//' | head -n $prince_cap
+        | sed 's/ $//' | take $prince_cap
       note prince_space ${pipestatus[1]}
       hc -r $RULES/OneRuleToRuleThemAll.rule $list; note onerule $? ;;
     A-JTR)
-      jn rules $a --wordlist=$W/all.txt --rules=Jumbo | head -n $(( B * 6 / 10 )); note jumbo ${pipestatus[1]}
-      jn prince $a --prince=$W/prince_all.txt | head -n $(( B * 2 / 10 )); note prince ${pipestatus[1]}
+      jn rules $a --wordlist=$W/all.txt --rules=Jumbo | take $(( B * 6 / 10 )); note jumbo ${pipestatus[1]}
+      jn prince $a --prince=$W/prince_all.txt | take $(( B * 2 / 10 )); note prince ${pipestatus[1]}
       jn incremental $a --incremental; note incremental $? ;;
     A-PCFG)
       $PCFG_PY $PWD/scripts/pcfg_stdout.py $PCFG_DIR $PCFG_RULES ropw_${CUR}_$$ 2>>$LOG
@@ -83,8 +87,9 @@ full_run() {
   STATUS=$OUT/$1.full.status LOG=$OUT/$1.full.log CUR=$1_full
   : > $STATUS; : > $LOG
   local B=$(budget_of $1)
-  stream $1 $B | head -n $B | awk -v C=$OUT/$1.full.count 'NR == FNR { t[$0]; next }
-      { n++; if ($0 in t) print n ":" $0 }
+  # the awk stops the stream at the budget (no head: see take)
+  stream $1 $B | awk -v B=$B -v C=$OUT/$1.full.count 'NR == FNR { t[$0]; next }
+      { if (++n > B) { n = B; exit } if ($0 in t) print n ":" $0 }
       END { print n + 0 > C }' $OUT/targets_with_probes.txt - > $OUT/$1.full.found
 }
 
