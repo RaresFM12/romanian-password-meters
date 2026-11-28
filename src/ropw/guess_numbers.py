@@ -86,13 +86,19 @@ def check_run(attacker, run, budget):
     count = Path(str(base) + ".count")
     if not status.exists() or not count.exists():
         raise ValueError(attacker + " " + run + ": no .status or .count file")
+    codes = []
     for line in status.read_text().split("\n"):
         if line.strip():
             stage, code = line.split()
             if code not in OK_EXIT:
                 raise ValueError(attacker + " " + run + ": stage " + stage
                                  + " failed with exit code " + code)
+            codes.append(code)
     n = int(count.read_text().strip())
+    # the last stage finished by itself: the attacker ran out of guesses before the budget
+    if n < budget and codes and codes[-1] == "0":
+        print(attacker, run + ": stream ended after", n, "candidates (budget", str(budget) + ")")
+        return n
     if n != budget:
         raise ValueError(attacker + " " + run + ": stream has " + str(n)
                          + " candidates, expected " + str(budget))

@@ -55,13 +55,19 @@ against the NFC targets is the same as matching after NFC (Equation 1).
 
 - **Stages and length.** Each John call has its own session file (two John processes
   sharing `~/.john/john.rec` made one of them exit at once, silently). Every stage writes
-  its exit code to `<attacker>.<run>.status` (0, or 141/120 when `head` stops it) and
+  its exit code to `<attacker>.<run>.status` (0, or 141/120 when the stream is cut) and
   every run its length to `<attacker>.<run>.count`; `ropw.guess_numbers` refuses a run
-  with a failed stage or fewer candidates than the budget. A stage that `head` stops
-  before it starts also reports 141, so the status file cannot tell a stage that was cut
-  from one that was never reached: at 10^9, A-ALL's `best66` stage alone produces
-  978 million candidates, so A-ALL is `best66` plus the first 22 million combinations, and
-  its PRINCE and OneRule stages are not reached (at the design budget of 10^10 they are).
+  with a failed stage or fewer candidates than the budget, unless the last stage
+  finished by itself (exit 0): then the attacker simply ran out of guesses. At 10^10
+  this happens to A-RO-NOVAR, whose 133,626 words times 51,997 OneRule rules end the
+  stream before the budget. A stage that is cut before it starts also reports 141, so
+  the status file cannot tell a stage that was cut from one that was never reached: at
+  10^9, A-ALL's `best66` stage alone produces 978 million candidates, so A-ALL is
+  `best66` plus the first 22 million combinations (at 10^10 every stage is reached).
+- **Cutting the stream.** The streams are cut with `awk`, not `head`: the macOS `head`
+  takes the line count modulo 2^32, so `head -n 10000000000` stops after
+  1,410,065,408 lines without any error. The awk that matches the targets also stops
+  the stream at the budget; the per-stage caps (PRINCE, Jumbo) use the `take` helper.
 
 - **Probes.** Before the full run, a small run (the first 10^8 guesses) reads the
   candidates at 150 random positions. 50 of the usable ones (valid UTF-8, no duplicate),
