@@ -83,3 +83,11 @@ def test_spelling_consistency():
     sc = analyse.spelling_consistency(_merged(), "M-ZX-RO-PKG")
     assert set(sc.columns) == {"family_id", "delta_score", "delta_log"}
     assert len(sc) == 4
+
+
+def test_top_level_depends_on_the_budget():
+    analyse.setup(CFG, budget=1e9)
+    assert analyse.TOP_LEVEL == 3
+    analyse.setup(CFG, budget=1e10)
+    assert analyse.TOP_LEVEL == 4
+    analyse.setup(CFG)

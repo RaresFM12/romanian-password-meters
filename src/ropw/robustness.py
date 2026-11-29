@@ -72,7 +72,10 @@ def run(config):
 
     for a in sorted(gn[gn["run"] == "full"]["attacker"].unique()):
         ref = refmod.compute_reference(gn, attackers=[a])
-        rows.append(variation_rows("single_attacker", a, analyse.load_merged(main_seed, ref), cfg))
+        # A-PCFG stops at 1e9, so alone it cannot decide level 4
+        budget = min(run_budget, cfg["reference"]["budgets"][a])
+        rows.append(variation_rows("single_attacker", a, analyse.load_merged(main_seed, ref),
+                                   cfg, budget=budget))
 
     # A-RO replaced by the same attacker without spelling variants
     if "A-RO-NOVAR" in set(gn["attacker"]):

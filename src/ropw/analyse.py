@@ -43,8 +43,10 @@ def setup(cfg, budget=None):
     TWIN_PAIRS = [tuple(p) for p in cfg["twins"]]
     if budget is None:
         budget = cfg["reference"]["run_budget"]
-    # below 1e10 an unfound password may be level 3, so levels 3 and 4 are merged
-    TOP_LEVEL = 4 if budget >= THRESHOLDS[3] else 3
+    # below 1e10 an unfound password may be level 3, so levels 3 and 4 are merged.
+    # zxcvbn's last threshold is 1e10 + 5: a 1e10 budget is taken to decide level 4
+    # (only a password first guessed at 1e10+1 .. 1e10+4 would be put one level too high)
+    TOP_LEVEL = 4 if budget + 5 >= THRESHOLDS[3] else 3
 
 
 def read_reference(path):
@@ -651,7 +653,7 @@ def misjudged_structures(merged, gn, top=20):
     return out.head(top)
 
 
-def guessing_curves(merged, gn, budget=1e10):
+def guessing_curves(merged, gn, budget=1e10, budgets=None):
     df = merged[merged["category"] != "RO-diacritic"]
     groups = {"Romanian": df["language"] == "ro", "English": df["language"] == "en",
               "RANDOM": df["language"] == "random"}
@@ -661,13 +663,15 @@ def guessing_curves(merged, gn, budget=1e10):
         curves[a] = full[full["attacker"] == a].set_index("password")["guess_number"]
     rows = []
     for name, series in curves.items():
+        # each curve stops at its attacker's budget (A-PCFG: 1e9)
+        top = min(budget, (budgets or {}).get(name, budget))
         for gname, gmask in groups.items():
             if series is None:
                 vals = df.loc[gmask.to_numpy(), "g_star"].to_numpy(float)
             else:
                 vals = series.reindex(df.loc[gmask.to_numpy(), "nfc"]).to_numpy(float)
             # the curves stop at the attack budget
-            for x in np.arange(0, np.log10(budget) + 0.01, 0.25):
+            for x in np.arange(0, np.log10(top) + 0.01, 0.25):
                 rows.append({"attacker": name, "group": gname, "log10_guesses": x,
                              "n": len(vals), "cracked": float(np.mean(vals <= 10 ** x))})
     return pd.DataFrame(rows)
@@ -771,7 +775,8 @@ def run(config, force=False):
         "ablation": ablation_table(merged, cfg),
         "d_sweep": d_sweep_table(merged, cfg),
         "misjudged_structures": misjudged_structures(merged, gn),
-        "guessing_curves": guessing_curves(merged, gn, cfg["reference"]["run_budget"]),
+        "guessing_curves": guessing_curves(merged, gn, cfg["reference"]["run_budget"],
+                                           cfg["reference"]["budgets"]),
     }
     tests = run_tests(merged, cfg)
     tables["main_tests"] = tests
