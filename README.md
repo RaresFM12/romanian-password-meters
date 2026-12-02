@@ -21,23 +21,25 @@ Supporting documents:
 - `docs/reference-runbook.md` — how the attack-based reference is produced.
 
 ## Layout
-- `config/` — all parameters; `case_study.yaml` (reduced, used for the results) and `full.yaml` (full scale).
+- `config/` — all parameters; `full.yaml` (full scale, used for the results in `results/`) and `case_study.yaml`
+  (the earlier 10% case study).
 - `src/ropw/` — the Python pipeline (data, generator, meters, analysis, figures).
 - `bridge/` — the Node bridge to zxcvbn-ts and the meter configurations.
 - `packages/zxcvbn-ro-extended/` — the Romanian extension of zxcvbn-ts (folding, sh/tz and pattern matchers).
 - `scripts/run_attackers.sh` — the attackers (hashcat, John the Ripper, pcfg_cracker).
 - `data/synthetic/` — the three synthetic datasets (main seed 20261111, extra seeds 1 and 2).
-- `results/tables/`, `results/figures/` — every result of the case study (aggregates only).
-- `tests/` — 119 Python tests; `packages/zxcvbn-ro-extended/test/` — 15 JavaScript tests.
+- `results/tables/`, `results/figures/` — every result of the full study (aggregates only).
+- `tests/` — 123 Python tests; `packages/zxcvbn-ro-extended/test/` — 15 JavaScript tests.
 
 ## Running
 ```
 make setup      # create .venv (Python 3.12) and install pinned deps
 make test       # Python and JavaScript tests
-make all        # full pipeline, attackers included (about 1.5 hours)
+make all        # case study (10%), attackers included (about 1.5 hours)
 make help       # every step
 ```
-`make all CONFIG=full` runs the full study. RockYou with the number of accounts per
+`make all CONFIG=full` runs the full study (about 4.5 hours: PCFG training ~30 min,
+attackers at 10^10 ~2 h, meters ~2.5 h). The synthetic files keep the `case_seed` prefix at both scales. RockYou with the number of accounts per
 password must be in `data/breach/rockyou-withcount.txt` (SecLists); hashcat, John the
 Ripper (jumbo) and pcfg_cracker (`~/tools/pcfg_cracker`) must be installed.
 
